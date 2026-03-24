@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>La Mexicana POS - WhatsApp Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --rosa: #ff2d55; --verde: #006847; --negro: #1a1a1a; --gris: #f4f4f9; --oro: #d4af37; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Montserrat', sans-serif; }
+        body { background: var(--gris); color: var(--negro); padding-bottom: 100px; }
+
+        header { background: var(--verde); color: white; padding: 10px 15px; position: sticky; top: 0; z-index: 100; }
+        .tabs-container { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+        .tabs-mesas { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; flex-grow: 1; }
+        .tab { background: rgba(255,255,255,0.1); border: none; color: white; padding: 8px 15px; border-radius: 10px; font-size: 0.75rem; white-space: nowrap; }
+        .tab.active { background: var(--oro); color: var(--negro); font-weight: 800; }
+        .btn-add-mesa { background: var(--rosa); color: white; border: none; width: 35px; height: 35px; border-radius: 10px; font-weight: 800; flex-shrink: 0; }
+
+        .search-bar { padding: 10px 15px; background: white; border-bottom: 1px solid #ddd; display: flex; gap: 8px; }
+        .search-bar input { flex-grow: 1; padding: 12px; border-radius: 10px; border: 1px solid #eee; background: var(--gris); font-size: 0.9rem; outline: none; }
+        .btn-add-prod { background: var(--verde); color: white; border: none; padding: 0 15px; border-radius: 10px; font-weight: 800; font-size: 1.2rem; }
+
+        .cat-container { display: flex; gap: 8px; overflow-x: auto; padding: 10px 15px; background: white; border-bottom: 1px solid #eee; }
+        .cat-btn { border: 1px solid #ddd; background: white; padding: 8px 15px; border-radius: 20px; font-size: 0.7rem; white-space: nowrap; font-weight: 600; }
+        .cat-btn.active { background: var(--verde); color: white; border-color: var(--verde); }
+
+        .product-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 15px; }
+        .p-card { background: white; padding: 25px 10px; border-radius: 15px; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); position: relative; }
+        .btn-del-menu { position: absolute; top: 5px; right: 5px; background: #ffebee; border: none; color: #ff2d55; padding: 4px; border-radius: 6px; font-size: 0.6rem; }
+
+        #checkout-panel { position: fixed; bottom: 0; left: 0; width: 100%; background: white; border-radius: 25px 25px 0 0; transform: translateY(100%); transition: 0.3s; z-index: 300; padding: 20px; box-shadow: 0 -5px 30px rgba(0,0,0,0.2); }
+        #checkout-panel.open { transform: translateY(0); }
+        
+        .calc-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; gap: 6px; margin: 15px 0; }
+        .btn-money { background: #eee; border: none; padding: 12px 2px; border-radius: 8px; font-weight: 800; font-size: 0.75rem; }
+
+        .fab { position: fixed; bottom: 20px; right: 20px; background: var(--rosa); color: white; padding: 15px 25px; border-radius: 30px; border: none; font-weight: 800; z-index: 200; box-shadow: 0 5px 15px rgba(255,45,85,0.4); }
+        #view-corte { display: none; position: fixed; inset: 0; background: var(--gris); z-index: 500; padding: 20px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h1 style="font-size: 1rem;">LA MEXICANA <span>POS</span></h1>
+        <button onclick="abrirCorte()" style="background:none; border:none; font-size: 1.5rem;">📊</button>
+    </div>
+    <div class="tabs-container">
+        <div class="tabs-mesas" id="tabs-mesas"></div>
+        <button class="btn-add-mesa" onclick="agregarNuevaMesa()">+</button>
+    </div>
+</header>
+
+<div class="search-bar">
+    <input type="text" id="input-busqueda" placeholder="Buscar producto..." onkeyup="filtrarPorNombre()">
+    <button class="btn-add-prod" onclick="crearProductoAlMenu()">+</button>
+</div>
+
+<div class="cat-container" id="cats-list"></div>
+<div class="product-grid" id="menu-grid"></div>
+
+<button class="fab" onclick="toggleCheckout()">
+    <span id="cart-badge">0</span> CUENTA
+</button>
+
+<div id="checkout-panel">
+    <div style="width: 40px; height: 4px; background: #ccc; margin: 0 auto 15px; border-radius: 2px;" onclick="toggleCheckout()"></div>
+    <h3 id="titulo-ticket">Ticket</h3>
+    <div id="lista-comanda" style="max-height: 150px; overflow-y: auto; margin: 10px 0; border-top: 1px solid #eee; padding-top: 10px;"></div>
+    
+    <div style="background: var(--gris); padding: 15px; border-radius: 15px;">
+        <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 1.2rem;">
+            <span>TOTAL:</span><span id="txt-total">$0</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; color: var(--verde); margin-top: 5px; font-weight: 800;">
+            <span>CAMBIO:</span><span id="txt-cambio">$0</span>
+        </div>
+    </div>
+
+    <div class="calc-grid">
+        <button class="btn-money" onclick="calcularCambio(50)">$50</button>
+        <button class="btn-money" onclick="calcularCambio(100)">$100</button>
+        <button class="btn-money" onclick="calcularCambio(200)">$200</button>
+        <button class="btn-money" onclick="calcularCambio(500)">$500</button>
+        <button class="btn-money" style="background:var(--oro)" onclick="pagoPersonalizado()">OTRO</button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <button style="background:var(--verde); color:white; border:none; padding:15px; border-radius:12px; font-weight:800;" onclick="finalizarVenta()">COBRAR</button>
+        <button style="background:#25d366; color:white; border:none; padding:15px; border-radius:12px; font-weight:800;" onclick="menuWhatsapp()">WHATSAPP</button>
+    </div>
+</div>
+
+<div id="view-corte">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h2>Corte de Caja</h2>
+        <button onclick="cerrarCorte()" style="background:var(--negro); color:white; border:none; padding:8px 15px; border-radius:10px;">Cerrar</button>
+    </div>
+    <div style="background:white; padding:20px; border-radius:20px; text-align:center;">
+        <p style="color:#666">VENTA TOTAL</p>
+        <h1 id="corte-total" style="font-size: 2.5rem; color: var(--verde);">$0</h1>
+    </div>
+    <div style="margin-top:20px; background:white; padding:20px; border-radius:20px;">
+        <h4>📦 Desglose</h4>
+        <div id="desglose-lista" style="margin-top:10px;"></div>
+    </div>
+    <button onclick="reiniciarDia()" style="width:100%; border:none; background:none; color:red; font-weight:bold; margin-top:30px;">LIMPIAR TODO EL DÍA</button>
+</div>
+
+<script>
+    let menuData = JSON.parse(localStorage.getItem('mex_menu')) || {
+        tacos: { i: "🌮", items: [{n: "Pastor", p: 18}, {n: "Bistec", p: 22}] },
+        tortas: { i: "🥪", items: [{n: "Cubana", p: 85}] },
+        bebidas: { i: "🥤", items: [{n: "Refresco", p: 25}] }
+    };
+
+    let tickets = JSON.parse(localStorage.getItem('mex_mesas')) || { "Mesa 1": [] };
+    let mesaActiva = Object.keys(tickets)[0];
+    let catActiva = "tacos";
+    let ventasDia = JSON.parse(localStorage.getItem('mex_ventas')) || [];
+
+    function init() { renderTabs(); renderCategorias(); renderMenu(); actualizarInterfaz(); }
+
+    function crearProductoAlMenu() {
+        const n = prompt("Nombre del producto:");
+        const p = prompt("Precio:");
+        if(n && p) { menuData[catActiva].items.push({n, p: parseInt(p)}); guardarMenu(); }
+    }
+
+    function eliminarProductoDelMenu(index) {
+        if(confirm("¿Eliminar del catálogo?")) { menuData[catActiva].items.splice(index, 1); guardarMenu(); }
+    }
+
+    function guardarMenu() { localStorage.setItem('mex_menu', JSON.stringify(menuData)); renderMenu(); }
+
+    function renderTabs() {
+        const cont = document.getElementById('tabs-mesas');
+        cont.innerHTML = '';
+        Object.keys(tickets).forEach(m => {
+            const btn = document.createElement('button');
+            btn.className = `tab ${m === mesaActiva ? 'active' : ''}`;
+            btn.innerText = m + (tickets[m].length > 0 ? ' •' : '');
+            btn.onclick = () => { mesaActiva = m; renderTabs(); actualizarInterfaz(); };
+            cont.appendChild(btn);
+        });
+        localStorage.setItem('mex_mesas', JSON.stringify(tickets));
+    }
+
+    function agregarNuevaMesa() {
+        const n = prompt("Nombre mesa:");
+        if (n && !tickets[n]) { tickets[n] = []; mesaActiva = n; renderTabs(); actualizarInterfaz(); }
+    }
+
+    function renderCategorias() {
+        const cont = document.getElementById('cats-list');
+        cont.innerHTML = '';
+        Object.keys(menuData).forEach(c => {
+            const btn = document.createElement('button');
+            btn.className = `cat-btn ${c === catActiva ? 'active' : ''}`;
+            btn.innerText = `${menuData[c].i} ${c.toUpperCase()}`;
+            btn.onclick = () => { catActiva = c; renderCategorias(); renderMenu(); };
+            cont.appendChild(btn);
+        });
+    }
+
+    function renderMenu(f = '') {
+        const grid = document.getElementById('menu-grid');
+        grid.innerHTML = '';
+        const items = f ? Object.values(menuData).flatMap(c => c.items).filter(p => p.n.toLowerCase().includes(f.toLowerCase())) : menuData[catActiva].items;
+        items.forEach((p, i) => {
+            const card = document.createElement('div');
+            card.className = 'p-card';
+            card.innerHTML = `<button class="btn-del-menu" onclick="event.stopPropagation(); eliminarProductoDelMenu(${i})">🗑️</button><h4>${p.n}</h4><p>$${p.p}</p>`;
+            card.onclick = () => { tickets[mesaActiva].push({...p}); actualizarInterfaz(); renderTabs(); };
+            grid.appendChild(card);
+        });
+    }
+
+    function filtrarPorNombre() { renderMenu(document.getElementById('input-busqueda').value); }
+
+    function actualizarInterfaz() {
+        const c = tickets[mesaActiva] || [];
+        document.getElementById('cart-badge').innerText = c.length;
+        document.getElementById('titulo-ticket').innerText = "Ticket: " + mesaActiva;
+        let t = c.reduce((a, b) => a + b.p, 0);
+        document.getElementById('txt-total').innerText = `$${t}`;
+        document.getElementById('lista-comanda').innerHTML = c.map((p, i) => `
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                <span>${p.n}</span>
+                <span>$${p.p} <button onclick="quitarDelTicket(${i})" style="border:none; background:none; color:red; margin-left:10px;">✕</button></span>
+            </div>`).join('');
+        document.getElementById('txt-cambio').innerText = "$0";
+    }
+
+    function quitarDelTicket(i) { tickets[mesaActiva].splice(i, 1); actualizarInterfaz(); renderTabs(); }
+    function calcularCambio(m) {
+        const t = parseInt(document.getElementById('txt-total').innerText.replace('$',''));
+        document.getElementById('txt-cambio').innerText = `$${m - t}`;
+    }
+    function pagoPersonalizado() { const m = prompt("¿Con cuánto pagan?"); if(m) calcularCambio(parseInt(m)); }
+    function toggleCheckout() { document.getElementById('checkout-panel').classList.toggle('open'); }
+
+    // --- NUEVA LÓGICA DE WHATSAPP ---
+    function menuWhatsapp() {
+        const opcion = prompt("¿Qué deseas enviar?\n1. Enviar Ticket actual\n2. Enviar Menú digital");
+        if (opcion !== "1" && opcion !== "2") return;
+
+        const num = prompt("Número de WhatsApp (10 dígitos):", "52");
+        if (!num) return;
+
+        let texto = "";
+        if (opcion === "1") {
+            const items = tickets[mesaActiva];
+            if (!items || items.length === 0) return alert("Ticket vacío");
+            const total = items.reduce((a, b) => a + b.p, 0);
+            texto = `*LA MEXICANA POS*\n*Ticket:* ${mesaActiva}\n------------------\n` + 
+                    items.map(i => `- ${i.n}: $${i.p}`).join('\n') + 
+                    `\n------------------\n*TOTAL A PAGAR: $${total}*`;
+        } else {
+            texto = `*MENÚ LA MEXICANA*\n\n` + 
+                    Object.keys(menuData).map(cat => 
+                        `*${cat.toUpperCase()}*\n` + menuData[cat].items.map(i => `- ${i.n}: $${i.p}`).join('\n')
+                    ).join('\n\n');
+        }
+
+        window.open(`https://wa.me/${num}?text=${encodeURIComponent(texto)}`);
+    }
+
+    function finalizarVenta() {
+        const items = tickets[mesaActiva];
+        if(!items || items.length === 0) return;
+        const total = items.reduce((a, b) => a + b.p, 0);
+        ventasDia.push({ total, productos: [...items] });
+        localStorage.setItem('mex_ventas', JSON.stringify(ventasDia));
+        alert("¡Venta cobrada con éxito!");
+        tickets[mesaActiva] = [];
+        actualizarInterfaz(); renderTabs(); toggleCheckout();
+    }
+
+    function abrirCorte() {
+        document.getElementById('view-corte').style.display = 'block';
+        const t = ventasDia.reduce((a, b) => a + b.total, 0);
+        document.getElementById('corte-total').innerText = `$${t}`;
+        let c = {};
+        ventasDia.forEach(v => v.productos.forEach(p => c[p.n] = (c[p.n] || 0) + 1));
+        document.getElementById('desglose-lista').innerHTML = Object.keys(c).map(p => `<div style="display:flex; justify-content:space-between; border-bottom:1px solid #eee; padding:5px 0;"><span>${p}</span><strong>x${c[p]}</strong></div>`).join('');
+    }
+
+    function cerrarCorte() { document.getElementById('view-corte').style.display = 'none'; }
+    function reiniciarDia() { if(confirm("¿Limpiar ventas?")) { ventasDia = []; localStorage.setItem('mex_ventas', '[]'); abrirCorte(); } }
+
+    init();
+</script>
+</body>
+</html>
